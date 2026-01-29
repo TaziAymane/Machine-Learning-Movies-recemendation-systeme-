@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Movie Recommender</title>
+</head>
+<style>
+    * { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, Arial, sans-serif;
+  background: #0b1220;
+  color: #e8eefc;
+}
+.container {
+  max-width: 900px;
+  margin: 40px auto;
+  padding: 24px;
+  background: #121b2f;
+  border: 1px solid #223055;
+  border-radius: 14px;
+}
+h1 { margin: 0 0 16px; font-size: 28px; }
+form {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+input {
+  flex: 1;
+  padding: 12px 12px;
+  border-radius: 10px;
+  border: 1px solid #2a3a66;
+  background: #0b1220;
+  color: #e8eefc;
+}
+button {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 0;
+  background: #3b82f6;
+  color: white;
+  cursor: pointer;
+}
+button:hover { opacity: 0.92; }
+
+.status { min-height: 20px; margin: 8px 0 14px; color: #b8c7ff; }
+.hidden { display: none; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.table th, .table td {
+  padding: 10px;
+  border-bottom: 1px solid #223055;
+  text-align: left;
+  vertical-align: top;
+}
+.table thead th {
+  background: #0b1220;
+  position: sticky;
+  top: 0;
+}
+
+</style>
+<body>
+  <div class="container">
+    <h1>Movie Recommender</h1>
+
+    <form id="form">
+      <input id="title" type="text" placeholder="Enter a movie title (e.g., Joker)" />
+      <button type="submit">Recommend</button>
+    </form>
+
+    <div id="status" class="status"></div>
+
+    <table id="table" class="table hidden">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Genre</th>
+          <th>Similarity</th>
+          <th>Vote Avg</th>
+          <th>Vote Count</th>
+          <th>Final Score</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const form = document.getElementById("form");
+const titleInput = document.getElementById("title");
+const statusEl = document.getElementById("status");
+const table = document.getElementById("table");
+const tbody = document.getElementById("tbody");
+
+function setStatus(msg) {
+  statusEl.textContent = msg || "";
+}
+
+function fmt(num) {
+  if (num === null || num === undefined) return "";
+  if (typeof num === "number") return num.toFixed(4);
+  return num;
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const title = titleInput.value.trim();
+  if (!title) {
+    setStatus("Please enter a movie title.");
+    return;
+  }
+
+  setStatus("Loading recommendations...");
+  table.classList.add("hidden");
+  tbody.innerHTML = "";
+
+  try {
+    const url = new URL("/api/recommend", window.location.origin);
+    url.searchParams.set("title", title);
+    url.searchParams.set("top_n", "10");
+
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (!res.ok) {
+      setStatus(data.error || "Request failed.");
+      return;
+    }
+
+    const results = data.results || [];
+    if (results.length === 0) {
+      setStatus("No recommendations found.");
+      return;
+    }
+
+    for (const r of results) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${r.title ?? ""}</td>
+        <td>${r.genre ?? ""}</td>
+        <td>${fmt(r.similarity)}</td>
+        <td>${fmt(r.vote_average)}</td>
+        <td>${r.vote_count ?? ""}</td>
+        <td>${fmt(r.final_score)}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    table.classList.remove("hidden");
+    setStatus(`Showing recommendations for: ${data.query}`);
+  } catch (err) {
+    setStatus("Could not connect to backend. Is Flask running?");
+    console.error(err);
+  }
+});
+
+  </script>
+</body>
+</html>
